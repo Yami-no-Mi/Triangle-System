@@ -1,0 +1,35 @@
+const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const create = require('../server');
+const listen = s => new Promise(r => s.listen(0, () => r(`http://localhost:${s.address().port}/api/`)));
+test('calculation, permissions, isolation, persistence', async () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kpi-')), 't.db');
+  let server = create(file), base = await listen(server);
+  const req = async (cookie, method, url, body) => {
+    const r = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', cookie }, body: body && JSON.stringify(body) });
+    return { status: r.status, cookie: r.headers.get('set-cookie')?.split(';')[0], data: await r.json() };
+  };
+  const reg = async email => (await req('', 'POST', 'register', { org: 'O', name: 'N', email, password: 'password1' })).cookie;
+  const a = await reg('a@x.io'), b = await reg('b@x.io');
+  const member = (await req(a, 'POST', 'users', { name: 'M', email: 'm@x.io', password: 'password1' })).data.id;
+  const m = (await req('', 'POST', 'login', { email: 'm@x.io', password: 'password1' })).cookie;
+  const kpi = { title: 'هزینه', category: 'مالی', unit: 'تومان', target: 100, direction: 'down', warn: 80, start: '2026-01-01', due: '2026-12-31' };
+  const id = (await req(a, 'POST', 'kpis', kpi)).data.id;
+  const url = `kpis/${id}/measurements`, value = { date: '2026-06-01', value: 110 };
+  assert.equal((await req(m, 'POST', url, value)).status, 404);
+  assert.equal((await req(b, 'POST', url, value)).status, 404);
+  assert.equal((await req(b, 'PUT', `kpis/${id}`, kpi)).status, 404);
+  assert.equal((await req(b, 'DELETE', `kpis/${id}`)).status, 404);
+  assert.equal((await req(b, 'POST', 'kpis', { ...kpi, owner_id: member })).status, 400);
+  assert.equal((await req(m, 'POST', 'kpis', kpi)).status, 403);
+  assert.equal((await req(b, 'GET', 'state')).data.kpis.length, 0);
+  assert.equal((await req(m, 'GET', 'state')).data.kpis.length, 0);
+  await req(a, 'PUT', `kpis/${id}`, { ...kpi, owner_id: member });
+  assert.equal((await req(m, 'POST', url, value)).status, 200);
+  server.closeAllConnections(); await new Promise(r => server.close(r));
+  server = create(file); base = await listen(server);
+  const [k] = (await req(m, 'GET', 'state')).data.kpis;
+  assert.deepEqual([k.actual, k.attainment, k.status], [110, 90.9, 'warn']);
+  await req(a, 'POST', 'logout', {});
+  assert.equal((await req(a, 'GET', 'state')).status, 401);
+  server.closeAllConnections(); server.close();
+});
