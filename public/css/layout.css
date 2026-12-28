@@ -3,7 +3,7 @@
 .sidebar { position: sticky; top: 0; height: 100vh; padding: 25px 17px 18px; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: linear-gradient(180deg,rgba(15,16,26,.98),rgba(9,10,17,.98)); z-index: 20; }
 .brand { display: flex; align-items: center; gap: 11px; padding: 2px 8px 25px; }
 .brand-symbol { display: block; width: 42px; height: 42px; flex: 0 0 auto; object-fit: contain; border-radius: 0; background: transparent; box-shadow: none; filter: drop-shadow(0 5px 13px rgba(113,81,255,.22)); }
-.brand-name { font-size: 17px; font-weight: 800; letter-spacing: -.7px; }
+.brand-name { font-size: 14px; font-weight: 800; letter-spacing: -.45px; white-space: nowrap; }
 .brand-caption { display: block; color: var(--muted); font-size: 9px; font-weight: 400; margin-top: -1px; }
 .org-switch { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.025); padding: 10px; border-radius: 13px; margin: 0 0 22px; }
 .org-avatar { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: rgba(84,214,223,.12); color: var(--cyan); font-weight: 700; }

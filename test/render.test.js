@@ -40,7 +40,7 @@ test('management overview includes a Jalali calendar populated from task and KPI
   assert.match(html, /بازبینی گزارش ماهانه/);
   assert.match(html, /نرخ حفظ مشتری/);
   assert.match(html, /data-action="calendar-month"/);
-  assert.match(html, /assets\/brand-logo\.webp/);
+  assert.match(html, /assets\/brand-logo\.png/);
 });
 
 test('signal charts use smooth marker-free curves and expose series descriptions for hover focus', async () => {

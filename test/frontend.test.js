@@ -11,7 +11,7 @@ test('serves the rebuilt modular frontend and removes the old presentation entry
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { server.closeAllConnections(); server.close(); });
   const base = `http://127.0.0.1:${server.address().port}`;
-  const paths = ['/', '/css/tokens.css', '/css/base.css', '/css/components.css', '/css/layout.css', '/css/responsive.css', '/js/app.js', '/js/api.js', '/js/management.js', '/js/employee.js', '/js/charts.js', '/js/selectors.js', '/js/ui.js', '/assets/brand-logo.webp', '/assets/login-background.webp', '/assets/dashboard-header.webp'];
+  const paths = ['/', '/css/tokens.css', '/css/base.css', '/css/components.css', '/css/layout.css', '/css/responsive.css', '/js/app.js', '/js/api.js', '/js/management.js', '/js/employee.js', '/js/charts.js', '/js/selectors.js', '/js/ui.js', '/assets/brand-logo.png', '/assets/favicon.png', '/assets/login-background.webp', '/assets/dashboard-header.webp'];
   for (const pathname of paths) {
     const response = await fetch(base + pathname);
     assert.equal(response.status, 200, pathname);

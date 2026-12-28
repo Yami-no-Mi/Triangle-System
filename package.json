@@ -1,1 +1,1 @@
-{"name":"kpi-intelligence","private":true,"engines":{"node":">=22.13"},"scripts":{"start":"node server/index.js","test":"node --test test/*.test.js","seed:demo":"node server/seed.js"}}
+{"name":"kpi-triangle","private":true,"engines":{"node":">=22.13"},"scripts":{"start":"node server/index.js","test":"node --test test/*.test.js","seed:demo":"node server/seed.js"}}
