@@ -9,7 +9,10 @@ test('management and employee shells render as distinct, data-driven experiences
   const ownerHtml = renderManagement(owner, { page: 'hierarchy', period: '365', hiddenSeries: [], isOwner: true, isAdmin: true });
   assert.match(ownerHtml, /management-shell/);
   assert.match(ownerHtml, /ساختار سازمانی/);
-  assert.match(ownerHtml, /org-tree/);
+  assert.match(ownerHtml, /org-chart-tree/);
+  assert.match(ownerHtml, /org-company-node/);
+  assert.match(ownerHtml, /REDTRIANGLE/);
+  assert.match(ownerHtml, /data-action="add-unit"/);
   assert.match(ownerHtml, /hierarchy/);
   assert.match(ownerHtml, /aria-label=\"ساختار سازمانی\"/);
 
@@ -75,4 +78,38 @@ test('management analytics page includes executive report metrics, status, perfo
   assert.match(html, /پوشش اطلاعات شاخص‌ها/);
   assert.match(html, /data-chart-interactive/);
   assert.match(html, /data-chart-info/);
+});
+
+test('organizational overview is compact and interactive while department details remain available on demand', async () => {
+  const { renderManagement, renderDepartmentDetail } = await import('../public/js/management.js');
+  const owner = { id: 1, name: 'Owner', email: 'owner@redtriangle.local', role: 'owner', owner: true };
+  const manager = { id: 2, name: 'مدیر طراحی', email: 'design@redtriangle.local', role: 'manager', job_title: 'مدیر دپارتمان', org_unit_id: 10, manager_id: 1 };
+  const member = { id: 3, name: 'گرافیست ارشد', email: 'designer@redtriangle.local', role: 'employee', job_title: 'طراح برند', org_unit_id: 11, manager_id: 2 };
+  const units = [
+    { id: 10, type: 'department', name: 'طراحی و هویت برند', code: 'DES', description: 'طراحی هویت، گرافیک و تجربه بصری.', color: '#B68BF1', status: 'active', lead_user_id: 2, sort_order: 1, parent_id: null },
+    { id: 11, type: 'workgroup', name: 'طراحی گرافیک', code: 'GFX', description: 'طراحی کمپین و اقلام بصری.', color: '#54D6DF', status: 'active', lead_user_id: 2, sort_order: 1, parent_id: 10 },
+    { id: 12, type: 'squad', name: 'طراحی شبکه‌های اجتماعی', code: 'SOC', description: 'قالب و محتوای شبکه‌های اجتماعی.', color: '#7B9FEF', status: 'active', lead_user_id: 2, sort_order: 1, parent_id: 11 }
+  ];
+  const state = {
+    me: owner, org: 'RedTriangle', orgUnits: units, users: [owner, manager, member], goals: [], projects: [], activity: [], feedback: [], kpis: [], tasks: []
+  };
+  const html = renderManagement(state, { page: 'hierarchy', period: '365', hiddenSeries: [], isOwner: true, isAdmin: true, hierarchy: { units, users: state.users } });
+  assert.match(html, /org-network-map/);
+  assert.match(html, /org-network-department-hit/);
+  assert.match(html, /org-network-group-hit/);
+  assert.match(html, /org-network-squad/);
+  assert.match(html, /org-root-gradient/);
+  assert.match(html, /org-root-desktop/);
+  assert.match(html, /org-root-tablet/);
+  assert.match(html, /org-root-mobile/);
+  assert.doesNotMatch(html, /class="org-unit-card org-unit-department/);
+  assert.match(html, /data-action="open-department" data-id="10"/);
+
+  const detail = renderDepartmentDetail(state, { units, users: state.users }, 10);
+  assert.match(detail, /org-detail-hero/);
+  assert.match(detail, /org-unit-card org-unit-department/);
+  assert.match(detail, /طراحی گرافیک/);
+  assert.match(detail, /طراحی شبکه‌های اجتماعی/);
+  assert.match(detail, /data-action="add-unit" data-type="workgroup" data-parent-id="10"/);
+  assert.match(detail, /data-org-unit-id="12"/);
 });

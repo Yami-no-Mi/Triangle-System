@@ -22,12 +22,13 @@ test('owner controls hierarchy; managers are scoped; employees stay personal', a
   const register = await request('', 'POST', 'register', { org: 'Northstar', name: 'Owner', email: 'owner@northstar.test', password: 'securepass1' });
   assert.equal(register.status, 200);
   const ownerCookie = register.cookie;
-  const manager = await request(ownerCookie, 'POST', 'users', { name: 'Manager', email: 'manager@northstar.test', password: 'securepass1', role: 'manager' });
+  const department = await request(ownerCookie, 'POST', 'org-units', { type: 'department', name: 'عملیات', code: 'OPS' });
+  const manager = await request(ownerCookie, 'POST', 'users', { name: 'Manager', email: 'manager@northstar.test', password: 'securepass1', role: 'manager', org_unit_id: department.data.id });
   assert.equal(manager.status, 200);
   const managerId = manager.data.id;
   const managerCookie = (await request('', 'POST', 'login', { email: 'manager@northstar.test', password: 'securepass1' })).cookie;
-  const employee = await request(managerCookie, 'POST', 'users', { name: 'Employee', email: 'employee@northstar.test', password: 'securepass1' });
-  assert.equal(employee.status, 200);
+  const employee = await request(managerCookie, 'POST', 'users', { name: 'Employee', email: 'employee@northstar.test', password: 'securepass1', org_unit_id: department.data.id });
+  assert.equal(employee.status, 200, JSON.stringify(employee.data));
   const employeeId = employee.data.id;
   const employeeCookie = (await request('', 'POST', 'login', { email: 'employee@northstar.test', password: 'securepass1' })).cookie;
 
@@ -63,6 +64,7 @@ test('owner controls hierarchy; managers are scoped; employees stay personal', a
   const change = await request(ownerCookie, 'PUT', `hierarchy/${employeeId}`, { role: 'employee', manager_id: managerId });
   assert.equal(change.status, 200);
   const updated = (await request(ownerCookie, 'GET', 'hierarchy')).data;
-  assert.equal(updated.find(x => x.id === employeeId).manager_id, managerId);
+  assert.equal(updated.users.find(x => x.id === employeeId).manager_id, managerId);
+  assert.ok(Array.isArray(updated.units));
   assert.equal((await request(ownerCookie, 'DELETE', `users/${managerId}`)).status, 200);
 });

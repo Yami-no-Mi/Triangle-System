@@ -221,29 +221,203 @@ function goalsPage(state, ctx) {
 
 function teamPage(state, ctx) {
   const members = state.users.filter(u=>u.role!=='owner');
+  const departments = new Set(members.map(user=>user.department).filter(Boolean));
   const rows = members.map(user => {
     const kpis = state.kpis.filter(k=>k.owner_id===user.id), tasks = state.tasks.filter(t=>t.owner_id===user.id);
     const avg = averageAttainment(kpis);
     const open = tasks.filter(t=>t.status!=='done').length;
-    return `<tr><td><div class="member-row">${avatar(user.name)}<span><strong>${esc(user.name)}</strong><small>${esc(user.email)}</small></span></div></td><td>${roleName(user.role)}</td><td>${num(kpis.length,0)}</td><td>${avg==null?'—':`${num(avg)}٪`}</td><td>${num(open,0)} وظیفه</td><td>${ctx.isOwner?`<button class="btn btn-sm" data-action="edit-hierarchy" data-id="${user.id}">${icon('edit',12)} ساختار</button>`:''}<button class="btn btn-sm btn-quiet" data-action="feedback" data-id="${user.id}">${icon('message',12)} بازخورد</button></td></tr>`;
+    return `<tr><td><div class="member-row">${avatar(user.name)}<span><strong>${esc(user.name)}</strong><small>${esc(user.email)}</small></span></div></td><td><strong>${esc(user.department || 'بدون دپارتمان')}</strong><small class="table-secondary">${esc(user.team || 'بدون گروه')}</small></td><td>${esc(user.job_title || roleName(user.role))}</td><td>${roleName(user.role)}</td><td>${num(kpis.length,0)}</td><td>${avg==null?'—':`${num(avg)}٪`}</td><td>${num(open,0)} وظیفه</td><td>${ctx.isOwner?`<button class="btn btn-sm" data-action="edit-hierarchy" data-id="${user.id}">${icon('edit',12)} ساختار</button>`:''}<button class="btn btn-sm btn-quiet" data-action="feedback" data-id="${user.id}">${icon('message',12)} بازخورد</button></td></tr>`;
   }).join('');
-  return `${pageHeading('تیم و عملکرد','نمایش مسئولیت‌ها، شاخص‌های اختصاص‌یافته و بازخوردهای تیم.',`${ctx.isAdmin?`<button class="btn btn-primary" data-action="create-user">${icon('plus',15)} افزودن عضو</button>`:''}`)}
-    <section class="metric-grid">${metric({name:'اعضای قابل مشاهده',value:num(state.users.length-1,0),caption:'در محدوده دسترسی فعلی',iconName:'team',color:'#56D6DF',glow:'rgba(84,214,223,.1)'})}${metric({name:'شاخص‌های اختصاصی',value:num(state.kpis.filter(k=>k.owner_id).length,0),caption:'دارای مسئول مشخص',iconName:'kpi',color:'#B68BF1'})}${metric({name:'وظایف تکمیل‌شده',value:num(state.tasks.filter(t=>t.status==='done').length,0),caption:`از ${num(state.tasks.length,0)} وظیفه`,iconName:'check',color:'#78DBA9',glow:'rgba(120,219,169,.1)'})}${metric({name:'بازخوردهای ثبت‌شده',value:num(state.feedback.length,0),caption:'در محدوده دسترسی',iconName:'message',color:'#F1D06D',glow:'rgba(241,208,109,.1)'})}</section>
-    <section class="panel">${panelHead('اعضای تیم','شاخص‌ها و وظایف بر اساس داده‌های جاری')}<div class="data-table-wrap"><table class="data-table"><thead><tr><th>عضو</th><th>نقش</th><th>شاخص</th><th>میانگین تحقق</th><th>وظایف باز</th><th>اقدامات</th></tr></thead><tbody>${rows || `<tr><td colspan="6">${empty('عضوی در این محدوده نیست')}</td></tr>`}</tbody></table></div></section>
+  return `${pageHeading('تیم و عملکرد','نمای جامع سرمایه انسانی، تخصص‌ها، دپارتمان‌ها و مسئولیت‌های هر عضو.',`${ctx.isAdmin?`<button class="btn btn-primary" data-action="create-user">${icon('plus',15)} افزودن عضو</button>`:''}`)}
+    <section class="metric-grid">${metric({name:'اعضای قابل مشاهده',value:num(members.length,0),caption:'مدیران و متخصصان',iconName:'team',color:'#56D6DF',glow:'rgba(84,214,223,.1)'})}${metric({name:'دپارتمان‌های فعال',value:num(departments.size,0),caption:'واحدهای تخصصی شرکت',iconName:'hierarchy',color:'#B68BF1'})}${metric({name:'شاخص‌های اختصاصی',value:num(state.kpis.filter(k=>k.owner_id).length,0),caption:'دارای مسئول مشخص',iconName:'kpi',color:'#79A7F2'})}${metric({name:'وظایف تکمیل‌شده',value:num(state.tasks.filter(t=>t.status==='done').length,0),caption:`از ${num(state.tasks.length,0)} وظیفه`,iconName:'check',color:'#78DBA9',glow:'rgba(120,219,169,.1)'})}</section>
+    <section class="panel">${panelHead('اعضای سازمان','جست‌وجو و مشاهده‌ی ترکیب مهارتی تیم؛ دسترسی‌ها همچنان تابع نقش و مدیر گزارش‌دهی است.')}<div class="data-table-wrap"><table class="data-table team-directory"><thead><tr><th>عضو</th><th>دپارتمان / گروه</th><th>عنوان شغلی</th><th>نقش سامانه</th><th>شاخص</th><th>میانگین تحقق</th><th>وظایف باز</th><th>اقدامات</th></tr></thead><tbody>${rows || `<tr><td colspan="8">${empty('عضوی در این محدوده نیست')}</td></tr>`}</tbody></table></div></section>
     <section class="panel">${panelHead('بازخوردهای اخیر','پیام‌های مدیریتی مرتبط با عملکرد')}${state.feedback.length?`<div class="activity-list">${state.feedback.slice(0,8).map(f=>`<div class="insight-row"><i class="insight-icon">${icon('message',15)}</i><div><strong>${esc(f.from_name)} ← ${esc(f.to_name)}</strong><p>${esc(f.body)}</p><small class="muted">${new Date(f.created_at).toLocaleString('fa-IR')} ${f.kpi_title?`· ${esc(f.kpi_title)}`:''}</small></div></div>`).join('')}</div>`:empty('بازخوردی ثبت نشده')}</section>`;
 }
 
-function hierarchyPage(state, ctx) {
-  const owner = state.users.find(u=>u.role==='owner');
-  const managers = state.users.filter(u=>u.role==='manager');
-  const directEmployees = state.users.filter(u=>u.role==='employee' && (!u.manager_id || u.manager_id===owner?.id));
-  const branch = manager => {
-    const people = state.users.filter(u=>u.role==='employee' && u.manager_id===manager.id);
-    return `<div class="org-branch"><article class="org-node manager-node"><strong>${esc(manager.name)}</strong><small>مدیر تیم · ${num(people.length,0)} گزارش مستقیم</small><button class="btn btn-sm" style="margin-top:8px" data-action="edit-hierarchy" data-id="${manager.id}">${icon('edit',11)} مدیریت</button></article>${people.map(user=>`<div class="org-employee"><span><strong>${esc(user.name)}</strong><small>کارمند</small></span><button class="btn btn-sm btn-icon" data-action="edit-hierarchy" data-id="${user.id}" title="تغییر مدیر">${icon('edit',12)}</button></div>`).join('') || '<span class="muted text-small">هنوز عضوی به این مدیر متصل نیست</span>'}</div>`;
+const orgTypeName = type => ({ department: 'دپارتمان', workgroup: 'گروه کاری', squad: 'زیرگروه تخصصی' })[type] || 'واحد';
+const orgInitials = name => String(name || '؟').trim().split(/\s+/).slice(0,2).map(part => part[0]).join('');
+
+function createOrgUnitRenderer(units, users) {
+  const unitUsers = unitId => users.filter(user => user.org_unit_id === unitId);
+  const descendantsCache = new Map();
+  const descendants = unitId => {
+    if (descendantsCache.has(unitId)) return descendantsCache.get(unitId);
+    const result = [unitId];
+    const visit = id => units.filter(unit => unit.parent_id === id).forEach(unit => { result.push(unit.id); visit(unit.id); });
+    visit(unitId);
+    descendantsCache.set(unitId, result);
+    return result;
   };
-  return `${pageHeading('ساختار سازمانی','مالک شرکت تنها نقش مجاز برای تغییر مدیران و ارتباط‌های گزارش‌دهی است.',`<button class="btn" data-action="create-user" data-role="employee">${icon('plus',14)} افزودن کارمند</button><button class="btn btn-primary" data-action="create-user" data-role="manager">${icon('plus',14)} افزودن مدیر</button>`)}
-    <section class="panel">${panelHead('نمودار گزارش‌دهی','ساختار فعلی شرکت بر اساس ارتباط‌های ذخیره‌شده در پایگاه داده')}<div class="org-tree"><article class="org-node owner-node"><strong>${esc(owner?.name||'مالک شرکت')}</strong><small>مالک شرکت · دسترسی کامل</small></article><i class="org-connect"></i><div class="org-branches">${managers.map(branch).join('')}${directEmployees.length?`<div class="org-branch"><article class="org-node"><strong>گزارش مستقیم به مالک</strong><small>${num(directEmployees.length,0)} کارمند</small></article>${directEmployees.map(user=>`<div class="org-employee"><span><strong>${esc(user.name)}</strong><small>کارمند</small></span><button class="btn btn-sm btn-icon" data-action="edit-hierarchy" data-id="${user.id}" title="تغییر مدیر">${icon('edit',12)}</button></div>`).join('')}</div>`:''}</div></div></section>
-    <section class="panel">${panelHead('کنترل‌های ساختار','تغییر نقش یا مدیر گزارش‌دهی فقط از این بخش و با حساب مالک انجام می‌شود.')}<div class="data-table-wrap"><table class="data-table"><thead><tr><th>نام</th><th>ایمیل</th><th>نقش</th><th>گزارش به</th><th></th></tr></thead><tbody>${state.users.filter(u=>!u.owner).map(u=>{const boss=state.users.find(x=>x.id===u.manager_id);return `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${roleName(u.role)}</td><td>${esc(boss?.name||'مالک')}</td><td><button class="btn btn-sm" data-action="edit-hierarchy" data-id="${u.id}">${icon('edit',12)} تغییر</button></td></tr>`}).join('')}</tbody></table></div></section>`;
+  const totalMembers = unit => {
+    const ids = new Set(descendants(unit.id));
+    return users.filter(user => ids.has(user.org_unit_id)).length;
+  };
+  const leadFor = unit => users.find(user => user.id === unit.lead_user_id) || unitUsers(unit.id).find(user => user.role === 'manager') || null;
+  const matchesTree = (unit, query = '') => {
+    if (!query) return true;
+    if (`${unit.name} ${unit.code} ${unit.description}`.toLocaleLowerCase().includes(query)) return true;
+    if (users.some(user => descendants(unit.id).includes(user.org_unit_id) && `${user.name} ${user.email} ${user.job_title}`.toLocaleLowerCase().includes(query))) return true;
+    return units.some(child => child.parent_id === unit.id && matchesTree(child, query));
+  };
+  const memberRow = user => `<div class="org-person-row"><span class="org-person-avatar">${esc(orgInitials(user.name))}</span><span class="org-person-copy"><strong>${esc(user.name)}</strong><small>${esc(user.job_title || roleName(user.role))} · ${esc(user.email)}</small></span><span class="org-person-role">${user.role === 'manager' ? 'مدیر' : 'متخصص'}</span><button class="btn btn-icon btn-quiet" data-action="edit-hierarchy" data-id="${user.id}" title="ویرایش عضو" aria-label="ویرایش ${esc(user.name)}">${icon('edit',12)}</button></div>`;
+  const renderUnit = (unit, depth = 0, query = '') => {
+    const children = units.filter(child => child.parent_id === unit.id).sort((a,b) => a.sort_order - b.sort_order || a.id - b.id);
+    const direct = unitUsers(unit.id).sort((a,b) => (a.role === 'manager' ? -1 : 0) - (b.role === 'manager' ? -1 : 0) || a.name.localeCompare(b.name,'fa'));
+    const lead = leadFor(unit);
+    const visibleChildren = children.filter(child => matchesTree(child, query));
+    const visibleDirect = direct.filter(user => !query || `${user.name} ${user.email} ${user.job_title}`.toLocaleLowerCase().includes(query));
+    const childType = unit.type === 'department' ? 'workgroup' : unit.type === 'workgroup' ? 'squad' : null;
+    const directMarkup = visibleDirect.length ? `<div class="org-unit-members">${visibleDirect.map(memberRow).join('')}</div>` : '';
+    const childMarkup = visibleChildren.length ? `<div class="org-unit-children ${unit.type === 'department' ? 'is-workgroups' : 'is-squads'}">${visibleChildren.map(child => renderUnit(child, depth + 1, query)).join('')}</div>` : '';
+    const emptyMarkup = !visibleDirect.length && !visibleChildren.length ? `<div class="org-unit-empty">${query ? 'موردی با این عبارت پیدا نشد.' : 'هنوز عضو یا زیرواحدی به این بخش اختصاص داده نشده است.'}</div>` : '';
+    const description = unit.description ? `<p class="org-unit-description">${esc(unit.description)}</p>` : '';
+    const code = unit.code ? `<span class="org-unit-code">${esc(unit.code)}</span>` : '';
+    const status = unit.status === 'planned' ? '<span class="org-unit-status is-planned">در برنامه</span>' : unit.status === 'archived' ? '<span class="org-unit-status is-archived">بایگانی</span>' : '<span class="org-unit-status">فعال</span>';
+    return `<article class="org-unit-card org-unit-${unit.type}" data-org-unit-id="${unit.id}" style="--unit-color:${esc(unit.color || '#B68BF1')}">
+      <header class="org-unit-header"><div class="org-unit-heading"><span class="org-unit-icon">${icon(unit.type === 'department' ? 'briefcase' : unit.type === 'workgroup' ? 'team' : 'target',15)}</span><div class="org-unit-title"><div class="org-unit-meta">${orgTypeName(unit.type)} ${code} ${status}</div><h3>${esc(unit.name)}</h3>${description}</div></div><div class="org-unit-count"><strong>${num(totalMembers(unit),0)}</strong><small>عضو</small></div></header>
+      <div class="org-unit-lead">${lead ? `<span class="org-lead-avatar">${esc(orgInitials(lead.name))}</span><span class="org-lead-copy"><strong>${esc(lead.name)}</strong><small>${esc(lead.job_title || (unit.type === 'department' ? 'مدیر دپارتمان' : 'سرپرست گروه'))}</small></span>` : `<span class="org-unit-no-lead">${icon('user',14)} سرپرست تعیین نشده</span>`}<div class="org-unit-actions"><button class="btn btn-icon btn-quiet" data-action="edit-unit" data-id="${unit.id}" title="ویرایش واحد" aria-label="ویرایش ${esc(unit.name)}">${icon('edit',12)}</button>${childType ? `<button class="btn btn-icon btn-quiet" data-action="add-unit" data-type="${childType}" data-parent-id="${unit.id}" title="افزودن ${orgTypeName(childType)}">${icon('plus',13)}</button>` : ''}${unit.type === 'department' && !lead ? `<button class="btn btn-icon btn-quiet" data-action="create-user" data-role="manager" data-unit-id="${unit.id}" title="افزودن مدیر دپارتمان">${icon('briefcase',13)}</button>` : ''}<button class="btn btn-icon btn-quiet" data-action="create-user" data-role="employee" data-unit-id="${unit.id}" title="افزودن عضو">${icon('user',13)}</button></div></div>
+      ${directMarkup}${childMarkup}${emptyMarkup}
+      <footer class="org-unit-footer"><span>${num(children.length,0)} ${unit.type === 'department' ? 'گروه کاری' : unit.type === 'workgroup' ? 'زیرگروه' : 'زیرواحد'}</span><span>${num(direct.length,0)} عضو مستقیم</span></footer>
+    </article>`;
+  };
+  return { unitUsers, descendants, totalMembers, leadFor, matchesTree, renderUnit };
+}
+
+function renderOrgDepartmentNode(unit, helpers, query = '') {
+  const { unitUsers, totalMembers, leadFor, matchesTree } = helpers;
+  const children = helpers.units
+    ? helpers.units.filter(child => child.parent_id === unit.id).sort((a,b) => a.sort_order - b.sort_order || a.id - b.id)
+    : [];
+  const visibleChildren = children.filter(child => matchesTree(child, query));
+  const lead = leadFor(unit);
+  // Fill empty slots rather than repacking existing groups when a new one is added.
+  // The slot is deterministic from the immutable unit ID; new groups occupy the next free slot.
+  const groupRows = [];
+  for (const group of children) {
+    let row = groupRows[groupRows.length - 1];
+    if (!row || row.every(Boolean)) { row = [null, null, null]; groupRows.push(row); }
+    const preferred = (Math.abs(Number(group.id) || 0) * 7) % 3;
+    for (let offset = 0; offset < 3; offset++) {
+      const slot = (preferred + offset) % 3;
+      if (!row[slot]) { row[slot] = group; break; }
+    }
+  }
+  const rowLayouts = groupRows.map(row => {
+    const groupHeights = row.filter(Boolean).map(group => 42 + Math.ceil((helpers.units || []).filter(child => child.parent_id === group.id).length / 2) * 30);
+    return { row, height: Math.max(62, ...groupHeights) };
+  });
+  let cursorY = 124;
+  const rowPositions = rowLayouts.map(layout => {
+    const result = { y: cursorY, ...layout };
+    cursorY += layout.height + 16;
+    return result;
+  });
+  const nodeHeight = Math.max(145, cursorY + 8);
+  const paths = [];
+  const groupMarkup = rowPositions.map((row, rowIndex) => {
+    return row.row.map((group, itemIndex) => {
+      if (!group || !matchesTree(group, query)) return '';
+      const baseX = [60, 180, 300][itemIndex];
+      const x = baseX + ((group.id * 7) % 9 - 4);
+      const groupY = row.y + ((group.id * 3) % 7 - 3);
+      const squads = (helpers.units || []).filter(child => child.parent_id === group.id && child.type === 'squad' && matchesTree(child, query)).sort((a,b)=>a.sort_order-b.sort_order || a.id-b.id);
+      paths.push(`<path d="M180 67 C180 91 ${x} 91 ${x} ${groupY - 7}"/>`);
+      const squadMarkup = squads.length ? `<div class="org-network-squad-list" aria-label="زیرگروه‌های ${esc(group.name)}">${squads.map(squad => `<button type="button" class="org-network-squad" data-action="open-department" data-id="${unit.id}" data-focus-unit="${squad.id}" aria-haspopup="dialog" aria-controls="dialog" aria-label="نمایش زیرگروه ${esc(squad.name)}"><i></i>${esc(squad.name)}</button>`).join('')}</div>` : '';
+      const directCount = unitUsers(group.id).length;
+      return `<div class="org-network-group" style="left:${(x/360*100).toFixed(2)}%;top:${groupY}px;transform:translateX(-50%);--group-color:${esc(group.color || '#54D6DF')}"><button type="button" class="org-network-group-hit" data-action="open-department" data-id="${unit.id}" data-focus-unit="${group.id}" aria-haspopup="dialog" aria-controls="dialog"><span>${esc(group.name)}</span><small>${num(directCount,0)} عضو</small></button>${squadMarkup}</div>`;
+    }).join('');
+  }).join('');
+  const cableId = `org-cable-${unit.id}`;
+  const departmentUnitIds = new Set(helpers.descendants(unit.id));
+  const squadCount = (helpers.units || []).filter(child => departmentUnitIds.has(child.id) && child.type === 'squad').length;
+  const code = unit.code ? `<span class="org-network-code">${esc(unit.code)}</span>` : '';
+  const status = unit.status === 'planned' ? 'در برنامه' : unit.status === 'archived' ? 'بایگانی' : 'فعال';
+  const nodeOffset = (unit.id * 7) % 9 - 4;
+  return `<article class="org-network-department" style="--unit-color:${esc(unit.color || '#B68BF1')};--network-height:${nodeHeight}px;--node-offset:${nodeOffset}px">
+    <svg class="org-department-cables" viewBox="0 0 360 ${nodeHeight}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${cableId}" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${esc(unit.color || '#B68BF1')}" stop-opacity=".75"/><stop offset="1" stop-color="#54D6DF" stop-opacity=".35"/></linearGradient></defs><g stroke="url(#${cableId})" stroke-width="1.7" fill="none" stroke-linecap="round">${paths.join('')}</g></svg>
+    <button type="button" class="org-network-department-hit" data-action="open-department" data-id="${unit.id}" aria-haspopup="dialog" aria-controls="dialog">
+      <span class="org-network-department-icon">${icon('briefcase',16)}</span><span class="org-network-department-copy"><span class="org-network-department-meta">دپارتمان ${code}</span><strong>${esc(unit.name)}</strong><small>${esc(lead?.name || 'سرپرست تعیین نشده')} · ${status}</small></span><span class="org-network-department-count"><b>${num(totalMembers(unit),0)}</b><small>عضو</small></span><span class="org-network-open">${icon('arrow-up-left',13)}</span>
+    </button>
+    ${groupMarkup ? `<div class="org-network-workgroups" style="height:${Math.max(0,nodeHeight-112)}px">${groupMarkup}</div>` : `<div class="org-network-no-groups">هنوز گروه کاری تعریف نشده است</div>`}
+    <footer class="org-network-footer"><span>${num(visibleChildren.length,0)} گروه کاری</span><span>${num(squadCount,0)} زیرگروه تخصصی</span></footer>
+  </article>`;
+}
+
+function renderOrgNetwork(departments, helpers, users, owner, orgName) {
+  // Assign each department to a deterministic lane from its immutable database ID.
+  // Adding a new unit therefore does not reshuffle the existing branches.
+  const columns = [[],[],[]];
+  departments.forEach(unit => columns[(Math.abs(Number(unit.id) || 0) * 7) % 3].push(unit));
+  const columnMarkup = departments.length ? columns.map((items,index) => `<section class="org-network-column" aria-label="شاخه ${index+1} ساختار سازمانی">${items.map(unit => renderOrgDepartmentNode(unit, helpers, helpers.query || '')).join('')}</section>`).join('') : `<div class="org-network-empty">${empty('هنوز دپارتمانی تعریف نشده است','با افزودن اولین دپارتمان، نقشه سازمانی را بسازید.')}</div>`;
+  const memberCount = users.filter(user => !user.owner && user.org_unit_id).length;
+  const groupCount = helpers.units.filter(unit=>unit.type==='workgroup').length;
+  const squadCount = helpers.units.filter(unit=>unit.type==='squad').length;
+  const departmentCount = helpers.units.filter(unit=>unit.type==='department').length;
+  return `<div class="org-network-map org-chart-tree">
+    <article class="org-company-node org-network-company"><span class="org-company-mark">RT</span><div><span class="org-company-eyebrow">REDTRIANGLE · DIGITAL SERVICES</span><strong>${esc(orgName || 'RedTriangle')}</strong><small>${esc(owner?.name || 'مدیرعامل')} · مدیریت و راهبری کل سازمان</small></div><div class="org-company-stats"><b>${num(departmentCount,0)}<small>دپارتمان</small></b><b>${num(memberCount,0)}<small>عضو</small></b><b>${num(groupCount,0)}<small>گروه کاری</small></b><b>${num(squadCount,0)}<small>زیرگروه</small></b></div></article>
+    ${departments.length ? `<div class="org-network-root-link" aria-hidden="true"><svg viewBox="0 0 1200 76" preserveAspectRatio="none"><defs><linearGradient id="org-root-gradient" x1="0" x2="1"><stop offset="0" stop-color="#54D6DF" stop-opacity=".48"/><stop offset=".5" stop-color="#B68BF1" stop-opacity=".75"/><stop offset="1" stop-color="#54D6DF" stop-opacity=".48"/></linearGradient></defs><g class="org-root-desktop" fill="none" stroke="url(#org-root-gradient)" stroke-width="1.8" stroke-linecap="round"><path d="M600 0 C600 35 200 30 200 76"/><path d="M600 0 C600 38 600 38 600 76"/><path d="M600 0 C600 35 1000 30 1000 76"/></g><g class="org-root-tablet" fill="none" stroke="url(#org-root-gradient)" stroke-width="1.8" stroke-linecap="round"><path d="M600 0 C600 34 300 36 300 76"/><path d="M600 0 C600 34 900 36 900 76"/></g><g class="org-root-mobile" fill="none" stroke="url(#org-root-gradient)" stroke-width="1.8" stroke-linecap="round"><path d="M600 0 C600 30 600 45 600 76"/></g></svg></div>` : ''}
+    <div class="org-network-columns">${columnMarkup}</div>
+    <div class="org-network-footnote"><span><i class="org-legend-department"></i> دپارتمان</span><span><i class="org-legend-workgroup"></i> گروه کاری</span><span><i class="org-legend-squad"></i> زیرگروه تخصصی</span><small>موقعیت گره‌ها بر اساس ترتیب ثبت‌شده ثابت است؛ خطوط با روابط واقعی واحدها ترسیم می‌شوند.</small></div>
+  </div>`;
+}
+
+export function renderDepartmentDetail(state, hierarchy, departmentId) {
+  const units = hierarchy?.units || state.orgUnits || [];
+  const users = hierarchy?.users || state.users || [];
+  const helpers = createOrgUnitRenderer(units, users);
+  helpers.units = units;
+  const department = units.find(unit => unit.id === Number(departmentId) && unit.type === 'department');
+  if (!department) return `<div class="org-detail-unavailable">${empty('این دپارتمان در ساختار فعلی پیدا نشد.','ساختار را تازه‌سازی کنید و دوباره تلاش کنید.')}</div>`;
+  const children = units.filter(unit=>unit.parent_id===department.id && unit.type==='workgroup');
+  const descendantIds = new Set(helpers.descendants(department.id));
+  const memberCount = users.filter(user=>descendantIds.has(user.org_unit_id)).length;
+  const squadCount = units.filter(unit=>unit.type==='squad' && descendantIds.has(unit.id)).length;
+  const lead = helpers.leadFor(department);
+  const status = department.status === 'planned' ? 'در برنامه' : department.status === 'archived' ? 'بایگانی' : 'فعال';
+  return `<div class="org-department-detail">
+    <div class="org-detail-hero" style="--unit-color:${esc(department.color || '#B68BF1')}">
+      <div class="org-detail-hero-mark">${icon('briefcase',20)}</div><div class="org-detail-hero-copy"><span>DEPARTMENT PROFILE · ${esc(department.code || 'REDTRIANGLE')}</span><h3>${esc(department.name)}</h3><p>${esc(department.description || 'شرح مأموریت این دپارتمان ثبت نشده است.')}</p><small>${esc(lead?.name || 'سرپرست تعیین نشده')} · ${status}</small></div>
+      <div class="org-detail-stats"><b>${num(memberCount,0)}<small>عضو</small></b><b>${num(children.length,0)}<small>گروه کاری</small></b><b>${num(squadCount,0)}<small>زیرگروه</small></b></div>
+    </div>
+    <div class="org-detail-section-head"><div><strong>ساختار داخلی دپارتمان</strong><small>اطلاعات و ارتباط گروه‌ها، زیرگروه‌ها، سرپرستان و اعضا</small></div><div class="org-detail-section-actions"><button class="btn btn-sm" data-action="edit-unit" data-id="${department.id}">${icon('edit',12)} ویرایش دپارتمان</button><button class="btn btn-sm btn-primary" data-action="add-unit" data-type="workgroup" data-parent-id="${department.id}">${icon('plus',12)} افزودن گروه</button></div></div>
+    ${helpers.renderUnit(department)}
+  </div>`;
+}
+
+function hierarchyPage(state, ctx) {
+  const hierarchy = ctx.hierarchy || { units: state.orgUnits || [], users: state.users || [] };
+  const units = hierarchy.units || [];
+  const users = hierarchy.users || state.users || [];
+  const owner = users.find(user => user.owner || user.role === 'owner');
+  const helpers = createOrgUnitRenderer(units, users);
+  helpers.units = units;
+  const query = String(ctx.orgSearch || '').trim().toLocaleLowerCase();
+  helpers.query = query;
+  const departments = units.filter(unit => unit.type === 'department').sort((a,b) => a.sort_order - b.sort_order || a.id - b.id);
+  const workgroups = units.filter(unit => unit.type === 'workgroup');
+  const squads = units.filter(unit => unit.type === 'squad');
+  const visibleDepartments = departments.filter(unit => helpers.matchesTree(unit, query));
+  const departmentCount = departments.length;
+  const teamCount = workgroups.length;
+  const squadCount = squads.length;
+  const memberCount = users.filter(user => !user.owner && user.org_unit_id).length;
+  const unassigned = users.filter(user => !user.owner && !user.org_unit_id);
+  const deptManagerCount = departments.filter(unit => helpers.leadFor(unit)?.role === 'manager').length;
+  const directoryRows = users.filter(user => !user.owner && (!query || `${user.name} ${user.email} ${user.department} ${user.team} ${user.job_title}`.toLocaleLowerCase().includes(query))).map(user => {
+    const boss = users.find(manager => manager.id === user.manager_id);
+    const unit = units.find(item => item.id === user.org_unit_id);
+    return `<tr><td><div class="member-row">${avatar(user.name)}<span><strong>${esc(user.name)}</strong><small>${esc(user.email)}</small></span></div></td><td>${esc(unit?.name || 'تخصیص‌نیافته')}<small class="table-secondary">${esc(user.department || '—')}</small></td><td>${esc(user.job_title || roleName(user.role))}</td><td>${roleName(user.role)}</td><td>${esc(boss?.name || 'مدیرعامل')}</td><td><button class="btn btn-sm" data-action="edit-hierarchy" data-id="${user.id}">${icon('edit',12)} ویرایش</button></td></tr>`;
+  }).join('');
+  const unassignedMarkup = unassigned.length ? `<section class="panel org-unassigned-panel">${panelHead('اعضای تخصیص‌نیافته','برای تکمیل نمودار، هر عضو را به یک دپارتمان یا گروه کاری متصل کنید.')}${unassigned.map(user=>`<div class="org-person-row"><span class="org-person-avatar">${esc(orgInitials(user.name))}</span><span class="org-person-copy"><strong>${esc(user.name)}</strong><small>${esc(user.job_title || user.email)}</small></span><button class="btn btn-sm" data-action="edit-hierarchy" data-id="${user.id}">تعیین واحد</button></div>`).join('')}</section>` : '';
+  const networkMarkup = renderOrgNetwork(visibleDepartments, helpers, users, owner, state.org || 'RedTriangle');
+  return `${pageHeading('ساختار سازمانی','نقشه‌ی زنده‌ی RedTriangle؛ ابتدا نمای کلی ارتباط واحدها را ببینید و برای جزئیات روی هر گره کلیک کنید.',`<button class="btn" data-action="add-unit" data-type="workgroup">${icon('plus',14)} گروه کاری</button><button class="btn" data-action="create-user" data-role="employee">${icon('user',14)} افزودن متخصص</button><button class="btn btn-primary" data-action="add-unit" data-type="department">${icon('plus',14)} دپارتمان جدید</button>`)}
+    <section class="metric-grid org-summary-grid">${metric({name:'دپارتمان‌ها',value:num(departmentCount,0),caption:'واحدهای اصلی سازمان',iconName:'briefcase',color:'#B68BF1'})}${metric({name:'گروه‌های کاری',value:num(teamCount,0),caption:`به‌علاوه ${num(squadCount,0)} زیرگروه تخصصی`,iconName:'team',color:'#56D6DF',glow:'rgba(84,214,223,.1)'})}${metric({name:'مدیران دپارتمان',value:num(deptManagerCount,0),caption:'مسئول مستقیم هر واحد',iconName:'user',color:'#F1D06D',glow:'rgba(241,208,109,.1)'})}${metric({name:'اعضای تخصیص‌یافته',value:num(memberCount,0),caption:`${num(unassigned.length,0)} نفر نیازمند تعیین واحد`,iconName:'hierarchy',color:'#78DBA9',glow:'rgba(120,219,169,.1)'})}</section>
+    <section class="panel org-chart-panel">${panelHead('نقشه‌ی سازمانی تعاملی','نمایی فشرده از تمام دپارتمان‌ها، گروه‌های کاری و زیرگروه‌های تخصصی؛ برای باز کردن پرونده‌ی کامل هر دپارتمان یا گروه، روی گره آن کلیک کنید.',`<span class="org-chart-levels"><i>شرکت</i><b></b><i>دپارتمان</i><b></b><i>گروه</i><b></b><i>زیرگروه</i></span>`)}
+      <div class="org-chart-toolbar"><label class="org-search-wrap">${icon('search',15)}<input class="input" data-filter="org-search" value="${esc(ctx.orgSearch || '')}" placeholder="جست‌وجوی دپارتمان، گروه یا عضو..." aria-label="جست‌وجو در ساختار سازمانی"></label><span class="org-chart-hint">برای دیدن جزئیات روی دپارتمان، گروه یا زیرگروه کلیک کنید. نمای کلی همیشه در پشت پنجره جزئیات حفظ می‌شود.</span></div>
+      ${networkMarkup}
+    </section>
+    ${unassignedMarkup}
+    <section class="panel">${panelHead('دایرکتوری اعضا و خطوط گزارش‌دهی','سمت، واحد سازمانی و مدیر مستقیم تمام اعضا در یک نمای قابل جست‌وجو.')}<div class="data-table-wrap"><table class="data-table org-control-table"><thead><tr><th>نام عضو</th><th>واحد سازمانی</th><th>عنوان شغلی</th><th>نقش سامانه</th><th>گزارش به</th><th></th></tr></thead><tbody>${directoryRows || `<tr><td colspan="6">${empty('عضوی برای نمایش وجود ندارد')}</td></tr>`}</tbody></table></div></section>`;
 }
 
 function settingsPage(state, ctx) {

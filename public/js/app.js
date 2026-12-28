@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { renderManagement } from './management.js';
+import { renderManagement, renderDepartmentDetail } from './management.js';
 import { renderEmployee } from './employee.js';
 import { icon, esc, num, date, fullDate, roleName, statusTag, initials, today, selectOptions, empty } from './ui.js';
 import { lineChart, attainment } from './charts.js';
@@ -11,7 +11,7 @@ const toastRegion = document.querySelector('#toast-region');
 const state = {
   data: null, page: 'overview', period: '365', hiddenSeries: [],
   kpiSearch: '', kpiStatus: 'all', kpiCategory: 'all', authMode: 'login',
-  calendarOffset: 0, calendarSelectedDate: null, hierarchy: null
+  calendarOffset: 0, calendarSelectedDate: null, hierarchy: null, orgSearch: ''
 };
 
 function activateChartSeries(trigger) {
@@ -52,7 +52,8 @@ function context() {
     page: state.page, period: state.period, hiddenSeries: state.hiddenSeries,
     kpiSearch: state.kpiSearch, kpiStatus: state.kpiStatus, kpiCategory: state.kpiCategory,
     isOwner: isOwner(), isAdmin: isAdmin(),
-    calendarOffset: state.calendarOffset, calendarSelectedDate: state.calendarSelectedDate
+    calendarOffset: state.calendarOffset, calendarSelectedDate: state.calendarSelectedDate,
+    hierarchy: state.hierarchy, orgSearch: state.orgSearch
   };
 }
 
@@ -96,10 +97,28 @@ function toast(message, error = false) {
 
 function openDialog(title, subtitle, content, wide = false) {
   dialog.classList.toggle('dialog-wide', wide);
+  dialog.classList.remove('org-detail-dialog');
   dialog.innerHTML = `<div class="dialog-inner"><div class="dialog-head"><div><h2>${esc(title)}</h2>${subtitle?`<p>${esc(subtitle)}</p>`:''}</div><button class="btn btn-icon btn-quiet" data-action="close-dialog" aria-label="بستن">${icon('close',16)}</button></div>${content}</div>`;
   if (!dialog.open) dialog.showModal();
 }
-function closeDialog() { if (dialog.open) dialog.close(); }
+function closeDialog() { if (dialog.open) dialog.close(); dialog.classList.remove('org-detail-dialog','dialog-wide'); }
+function openDepartmentDialog(departmentId, focusUnitId = null) {
+  const units = state.hierarchy?.units || state.data?.orgUnits || [];
+  const department = units.find(unit => unit.id === Number(departmentId) && unit.type === 'department');
+  if (!department) { toast('اطلاعات دپارتمان پیدا نشد؛ ساختار را به‌روزرسانی کنید.', true); return; }
+  const content = renderDepartmentDetail(state.data, state.hierarchy, department.id);
+  const lead = (state.hierarchy?.users || state.data.users || []).find(user => user.id === department.lead_user_id);
+  openDialog(department.name, `${lead?.name || 'سرپرست تعیین نشده'} · جزئیات کامل دپارتمان و ساختار زیرمجموعه`, content, true);
+  dialog.classList.add('org-detail-dialog');
+  if (focusUnitId) {
+    requestAnimationFrame(() => {
+      const target = dialog.querySelector(`[data-org-unit-id="${Number(focusUnitId)}"]`);
+      if (!target) return;
+      target.classList.add('is-focus-target');
+      target.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+  }
+}
 
 const field = (name,label,type='text',value='',opts=null,required=true,wide=false,extra='') => {
   const cls = `form-label${wide?' wide':''}`;
@@ -164,43 +183,154 @@ function openResourceForm(resource, id = null) {
   if (existing) form.dataset.id = existing.id;
 }
 
-function openUserForm(role = 'employee') {
+function unitOptions(selected, allowed = null) {
+  const units = (state.data.orgUnits || []).filter(unit => !allowed || allowed.includes(unit.type));
+  const types = { department: 'دپارتمان', workgroup: 'گروه کاری', squad: 'زیرگروه' };
+  return `<option value="">بدون واحد سازمانی</option>${units.map(unit => `<option value="${unit.id}" ${String(unit.id) === String(selected ?? '') ? 'selected' : ''}>${types[unit.type]} · ${esc(unit.name)}</option>`).join('')}`;
+}
+function departmentForUnit(orgUnitId) {
+  const units = state.data.orgUnits || [];
+  let unit = units.find(item => item.id === Number(orgUnitId));
+  while (unit && unit.type !== 'department') unit = units.find(item => item.id === unit.parent_id);
+  return unit || null;
+}
+function managerSelectOptions(selected, orgUnitId = null) {
+  const department = departmentForUnit(orgUnitId);
+  const managers = state.data.users
+    .filter(user => user.role === 'manager' || user.owner)
+    .filter(user => department ? user.owner || user.org_unit_id === department.id : user.owner);
+  return selectOptions(managers, selected ?? state.data.me.id, 'انتخاب مدیر گزارش‌دهی');
+}
+function defaultManagerForUnit(orgUnitId) {
+  return departmentForUnit(orgUnitId)?.lead_user_id || state.data.me.id;
+}
+function openUserForm(role = 'employee', defaultUnitId = null) {
+  const units = state.data.orgUnits || [];
+  const initialRole = role === 'manager' ? 'manager' : 'employee';
+  const defaultManager = initialRole === 'manager' ? state.data.me.id : defaultManagerForUnit(defaultUnitId);
   const fields = [
     field('name','نام و نام خانوادگی','text',''),
     field('email','ایمیل','email','',null,true,false,'dir="ltr"'),
-    field('password','رمز اولیه','password','',null,true,false,'minlength="8" autocomplete="new-password"')
+    field('password','رمز اولیه','password','',null,true,false,'minlength="8" autocomplete="new-password"'),
+    field('job_title','عنوان شغلی','text','',null,false),
+    field('org_unit_id','واحد سازمانی','select',defaultUnitId ?? '',unitOptions(defaultUnitId),false,true),
+    isOwner() ? field('role','نقش سامانه','select',initialRole,`<option value="employee" ${initialRole==='employee'?'selected':''}>کارمند / متخصص</option><option value="manager" ${initialRole==='manager'?'selected':''}>مدیر دپارتمان</option>`,true) : `<input type="hidden" name="role" value="employee">`,
+    isOwner() && initialRole === 'manager' ? `<input type="hidden" name="manager_id" value="${state.data.me.id}">` : field('manager_id','مدیر گزارش‌دهی','select',defaultManager,managerSelectOptions(defaultManager,defaultUnitId),false,true)
   ];
-  if (isOwner()) {
-    fields.push(field('role','نقش سازمانی','select',role,`<option value="employee" ${role==='employee'?'selected':''}>کارمند</option><option value="manager" ${role==='manager'?'selected':''}>مدیر تیم</option>`));
-    fields.push(field('manager_id','مدیر گزارش‌دهی','select',state.data.me.id,managerOptions(state.data.me.id),false));
-  }
-  openDialog('افزودن عضو جدید','دسترسی اولیه بر اساس نقش انتخاب‌شده اعمال می‌شود.',formShell('create-user',fields,'ایجاد حساب'));
+  openDialog('افزودن عضو جدید','عضو به یک واحد سازمانی متصل می‌شود؛ نقش مدیر دپارتمان فقط برای مسئول مستقیم یک دپارتمان است.',formShell('create-user',fields,'ایجاد حساب'),true);
+  const form = dialog.querySelector('form');
+  const roleSelect = form.querySelector('[name="role"]');
+  const unitSelect = form.querySelector('[name="org_unit_id"]');
+  const syncFields = () => {
+    const selectedRole = roleSelect?.value || 'employee';
+    if (selectedRole === 'manager') {
+      unitSelect.innerHTML = unitOptions(unitSelect.value, ['department']);
+      const managerField = form.querySelector('[name="manager_id"]');
+      if (managerField && managerField.type !== 'hidden') managerField.closest('label')?.remove();
+      if (!managerField || managerField.type !== 'hidden') form.insertAdjacentHTML('beforeend', `<input type="hidden" name="manager_id" value="${state.data.me.id}">`);
+    } else {
+      unitSelect.innerHTML = unitOptions(unitSelect.value);
+      const managerField = form.querySelector('[name="manager_id"]');
+      if (!managerField || managerField.type === 'hidden') {
+        const hidden = managerField;
+        if (hidden) hidden.remove();
+        const wrapper = document.createElement('label'); wrapper.className = 'form-label wide'; wrapper.innerHTML = `<span>مدیر گزارش‌دهی</span><select class="select" name="manager_id">${managerSelectOptions(defaultManagerForUnit(unitSelect.value),unitSelect.value)}</select>`;
+        form.querySelector('.wide')?.before(wrapper);
+      }
+    }
+  };
+  roleSelect?.addEventListener('change', syncFields);
+  syncFields();
+  unitSelect?.addEventListener('change', () => {
+    const managerField = form.querySelector('[name="manager_id"]');
+    if (managerField && managerField.type !== 'hidden') managerField.innerHTML = managerSelectOptions(null,unitSelect.value);
+    const selectedUnit = units.find(unit => unit.id === Number(unitSelect.value));
+    if (managerField && managerField.type !== 'hidden') managerField.value = String(defaultManagerForUnit(unitSelect.value));
+  });
 }
 
 function openHierarchyForm(id) {
-  const member = state.data.users.find(user => user.id === Number(id));
+  const member = (state.hierarchy?.users || state.data.users).find(user => user.id === Number(id));
   if (!member || member.owner) return;
-  const roleOptions = `<option value="employee" ${member.role==='employee'?'selected':''}>کارمند</option><option value="manager" ${member.role==='manager'?'selected':''}>مدیر تیم</option>`;
-  const reports = state.data.users.some(user => user.manager_id === member.id);
-  const managers = state.data.users.filter(user => user.id !== member.id && (user.role === 'manager' || user.role === 'owner'));
-  const managerOpts = selectOptions(managers,member.manager_id ?? state.data.me.id,'انتخاب مدیر گزارش‌دهی');
+  const roleOptions = `<option value="employee" ${member.role==='employee'?'selected':''}>کارمند / متخصص</option><option value="manager" ${member.role==='manager'?'selected':''}>مدیر دپارتمان</option>`;
+  const reports = (state.hierarchy?.users || state.data.users).some(user => user.manager_id === member.id);
+  const units = state.hierarchy?.units || state.data.orgUnits || [];
+  const options = unitOptions(member.org_unit_id);
   const fields = [
-    field('role','نقش سازمانی','select',member.role,roleOptions),
-    field('manager_id','مدیر گزارش‌دهی','select',member.manager_id ?? state.data.me.id,managerOpts,true),
+    field('org_unit_id','واحد سازمانی','select',member.org_unit_id ?? '',options,false,true),
+    field('job_title','عنوان شغلی','text',member.job_title || '',null,false,true),
+    field('role','نقش سامانه','select',member.role,roleOptions),
+    field('manager_id','مدیر گزارش‌دهی','select',member.manager_id ?? state.data.me.id,managerSelectOptions(member.manager_id,member.org_unit_id),true,true),
     reports && member.role==='manager' ? `<label class="form-label wide"><span>اعضای این مدیر هنگام تنزل نقش به مالک منتقل شوند</span><input type="checkbox" name="reassign_reports" value="yes"></label>` : ''
   ].filter(Boolean);
-  openDialog('تغییر ساختار گزارش‌دهی',`تنظیمات دسترسی برای ${member.name}`,formShell('hierarchy',fields,'ذخیره ساختار',`data-id="${member.id}"`));
+  openDialog('ویرایش جایگاه سازمانی',`تخصیص دپارتمان، گروه کاری، عنوان و خط گزارش‌دهی ${member.name}`,formShell('hierarchy',fields,'ذخیره جایگاه',`data-id="${member.id}"`),true);
   const form = dialog.querySelector('form');
   const role = form.querySelector('[name="role"]');
   const manager = form.querySelector('[name="manager_id"]');
+  const unit = form.querySelector('[name="org_unit_id"]');
+  const defaultReportingManager = () => {
+    const preferred = defaultManagerForUnit(unit.value);
+    return preferred === member.id ? state.data.me.id : preferred;
+  };
   const syncManager = () => {
     if (role.value === 'manager') {
       manager.value = String(state.data.me.id);
-      manager.disabled = true;
-    } else manager.disabled = false;
+      manager.disabled = false;
+      unit.innerHTML = unitOptions(unit.value,['department']);
+    } else {
+      manager.disabled = false;
+      unit.innerHTML = unitOptions(unit.value);
+      manager.innerHTML = managerSelectOptions(defaultReportingManager(),unit.value);
+      manager.value = String(defaultReportingManager());
+    }
   };
   role.addEventListener('change', syncManager);
+  unit.addEventListener('change', () => { if (role.value !== 'manager') { manager.innerHTML = managerSelectOptions(defaultReportingManager(),unit.value); manager.value = String(defaultReportingManager()); } });
   syncManager();
+}
+
+function openUnitForm(type = 'department', id = null, parentId = null) {
+  const units = state.hierarchy?.units || state.data.orgUnits || [];
+  const existing = id ? units.find(unit => unit.id === Number(id)) : null;
+  if (existing) type = existing.type;
+  const allowedParents = type === 'workgroup' ? units.filter(unit => unit.type === 'department') : type === 'squad' ? units.filter(unit => unit.type === 'workgroup') : [];
+  const parentSelected = existing?.parent_id ?? parentId ?? '';
+  const parentOptions = selectOptions(allowedParents,parentSelected,'انتخاب واحد والد');
+  const typeNames = { department:'دپارتمان', workgroup:'گروه کاری', squad:'زیرگروه تخصصی' };
+  const getDepartmentId = (parentValue = parentSelected) => {
+    if (type === 'department') return existing?.id ?? null;
+    const parent = units.find(unit => unit.id === Number(parentValue));
+    return (parent?.type === 'department' ? parent : units.find(unit => unit.id === parent?.parent_id && unit.type === 'department'))?.id ?? null;
+  };
+  const leadOptionsForCurrentParent = (selected, parentValue = parentSelected) => {
+    const departmentId = getDepartmentId(parentValue);
+    const candidates = type === 'department'
+      ? (existing ? state.data.users.filter(user => user.role === 'manager' && user.org_unit_id === existing.id) : [])
+      : state.data.users.filter(user => !user.owner && departmentForUnit(user.org_unit_id)?.id === departmentId);
+    return selectOptions(candidates,selected ?? '', 'بدون سرپرست');
+  };
+  const typeField = existing
+    ? `<label class="form-label"><span>سطح ساختار</span><div class="org-form-root-note">${icon('hierarchy',14)} ${typeNames[type]} · سطح این واحد پس از ایجاد ثابت است</div><input type="hidden" name="type" value="${type}"></label>`
+    : field('type','سطح ساختار','select',type,`<option value="department" ${type==='department'?'selected':''}>دپارتمان</option><option value="workgroup" ${type==='workgroup'?'selected':''}>گروه کاری</option><option value="squad" ${type==='squad'?'selected':''}>زیرگروه تخصصی</option>`,true);
+  const fields = [
+    typeField,
+    type !== 'department' ? field('parent_id','واحد بالادست','select',parentSelected,parentOptions,true,true) : `<div class="form-label"><span>واحد بالادست</span><div class="org-form-root-note">${icon('hierarchy',14)} شرکت RedTriangle · سطح اصلی</div></div>`,
+    field('name','نام واحد','text',existing?.name || '',null,true),
+    field('code','کد اختصاری','text',existing?.code || '',null,false,false,'maxlength="30" dir="ltr" placeholder="مثلاً ENG"'),
+    field('lead_user_id','سرپرست / مدیر واحد','select',existing?.lead_user_id ?? '',leadOptionsForCurrentParent(existing?.lead_user_id),false),
+    field('color','رنگ شناسایی واحد','color',existing?.color || '#b68bf1',null,false),
+    field('status','وضعیت واحد','select',existing?.status || 'active',`<option value="active" ${!existing||existing.status==='active'?'selected':''}>فعال</option><option value="planned" ${existing?.status==='planned'?'selected':''}>در برنامه</option><option value="archived" ${existing?.status==='archived'?'selected':''}>بایگانی</option>`),
+    field('description','شرح مأموریت و محدوده مسئولیت','textarea',existing?.description || '',null,false,true,'maxlength="500"')
+  ];
+  const form = formShell('org-unit',fields,existing?'ذخیره تغییرات':'ایجاد '+typeNames[type],existing?`data-id="${existing.id}"`:'');
+  const deleteAction = existing ? `<div class="org-unit-danger-zone"><div><strong>حذف واحد سازمانی</strong><small>واحد دارای عضو یا زیرواحد تا زمان جابه‌جایی آن‌ها حذف نمی‌شود.</small></div><button type="button" class="btn btn-danger btn-sm" data-action="delete-unit" data-id="${existing.id}">${icon('trash',13)} حذف واحد</button></div>` : '';
+  openDialog(existing?'ویرایش '+typeNames[type]:'ایجاد '+typeNames[type], 'واحدها شناسه مستقل دارند و در چارت و انتساب اعضا استفاده می‌شوند.',form + deleteAction,true);
+  const formElement = dialog.querySelector('form');
+  const parentSelect = formElement.querySelector('[name="parent_id"]');
+  const leadSelect = formElement.querySelector('[name="lead_user_id"]');
+  parentSelect?.addEventListener('change', () => {
+    if (leadSelect) leadSelect.innerHTML = leadOptionsForCurrentParent(null,parentSelect.value);
+  });
 }
 
 function openFeedbackForm(userId = null) {
@@ -266,6 +396,15 @@ async function deleteItem(resource,id) {
   } catch(error) { toast(error.message,true); }
 }
 
+async function deleteUnit(id) {
+  const unit = (state.hierarchy?.units || state.data.orgUnits || []).find(item => item.id === Number(id));
+  if (!unit) return;
+  if (!confirm(`واحد «${unit.name}» حذف شود؟ فقط واحد خالی و بدون زیرواحد قابل حذف است.`)) return;
+  try {
+    await api(`org-units/${id}`,'DELETE'); closeDialog(); toast('واحد سازمانی حذف شد.'); await refresh(false);
+  } catch(error) { toast(error.message,true); }
+}
+
 async function submitForm(form) {
   const formType=form.dataset.form;
   const fd=new FormData(form);
@@ -292,10 +431,19 @@ async function submitForm(form) {
     if(formType==='create-user') {
       data.role=data.role || form.querySelector('[name="role"]')?.value || 'employee';
       data.manager_id=data.manager_id ? Number(data.manager_id) : state.data.me.id;
+      data.org_unit_id=data.org_unit_id ? Number(data.org_unit_id) : null;
       await api('users','POST',data); closeDialog(); toast('حساب کاربری ایجاد شد.'); await refresh(false); return;
+    }
+    if(formType==='org-unit') {
+      data.parent_id=data.parent_id ? Number(data.parent_id) : null;
+      data.lead_user_id=data.lead_user_id ? Number(data.lead_user_id) : null;
+      const id=form.dataset.id;
+      await api(`org-units${id?`/${id}`:''}`,id?'PUT':'POST',data);
+      closeDialog(); toast(id?'واحد سازمانی به‌روزرسانی شد.':'واحد سازمانی ایجاد شد.'); await refresh(false); return;
     }
     if(formType==='hierarchy') {
       data.manager_id=Number(data.manager_id);
+      data.org_unit_id=data.org_unit_id ? Number(data.org_unit_id) : null;
       data.reassign_reports=form.querySelector('[name="reassign_reports"]')?.checked || false;
       await api(`hierarchy/${form.dataset.id}`,'PUT',data); closeDialog(); toast('ساختار گزارش‌دهی به‌روزرسانی شد.'); await refresh(false); return;
     }
@@ -373,7 +521,10 @@ root.addEventListener('click', async event => {
   if(action==='create') { openResourceForm(button.dataset.resource); return; }
   if(action==='edit') { openResourceForm(button.dataset.resource,button.dataset.id); return; }
   if(action==='delete') { deleteItem(button.dataset.resource,button.dataset.id); return; }
-  if(action==='create-user') { openUserForm(button.dataset.role || 'employee'); return; }
+  if(action==='create-user') { openUserForm(button.dataset.role || 'employee', button.dataset.unitId || null); return; }
+  if(action==='add-unit') { openUnitForm(button.dataset.type || 'department', null, button.dataset.parentId || null); return; }
+  if(action==='edit-unit') { openUnitForm('department',button.dataset.id); return; }
+  if(action==='open-department') { openDepartmentDialog(button.dataset.id, button.dataset.focusUnit || null); return; }
   if(action==='edit-hierarchy') { openHierarchyForm(button.dataset.id); return; }
   if(action==='feedback') { openFeedbackForm(Number(button.dataset.id)); return; }
   if(action==='my-work') { state.page='my-kpis'; draw(); return; }
@@ -384,9 +535,14 @@ dialog.addEventListener('click', event => {
   const button=event.target.closest('button[data-action]');
   if(!button) return;
   if(button.dataset.action==='detail-kpi') openKpiDetail(button.dataset.id);
+  if(button.dataset.action==='add-unit') openUnitForm(button.dataset.type || 'workgroup', null, button.dataset.parentId || null);
+  if(button.dataset.action==='edit-unit') openUnitForm('department', button.dataset.id);
+  if(button.dataset.action==='create-user') openUserForm(button.dataset.role || 'employee', button.dataset.unitId || null);
+  if(button.dataset.action==='edit-hierarchy') openHierarchyForm(button.dataset.id);
   if(button.dataset.action==='go-page') { state.page=button.dataset.page; closeDialog(); draw(); }
   if(button.dataset.action==='edit') { const {resource,id}=button.dataset; closeDialog(); openResourceForm(resource,id); }
   if(button.dataset.action==='delete') deleteItem(button.dataset.resource,button.dataset.id);
+  if(button.dataset.action==='delete-unit') deleteUnit(button.dataset.id);
   if(button.dataset.action==='close-dialog') closeDialog();
 });
 
@@ -410,6 +566,14 @@ root.addEventListener('change', async event => {
 });
 
 root.addEventListener('input', event => {
+  if(event.target.dataset.filter==='org-search') {
+    const cursor=event.target.selectionStart;
+    state.orgSearch=event.target.value;
+    draw();
+    const next=root.querySelector('[data-filter="org-search"]');
+    if(next) { next.focus(); next.setSelectionRange(cursor,cursor); }
+    return;
+  }
   if(event.target.dataset.filter==='kpi-search') {
     const cursor=event.target.selectionStart;
     state.kpiSearch=event.target.value;

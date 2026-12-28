@@ -128,3 +128,9 @@ html[data-busy]::after { content: ""; position: fixed; z-index: 200; inset: 0 0 
   .report-status-panel .donut-wrap { grid-template-columns: 1fr; justify-items: center; }
   .report-status-panel .donut-svg { width: 136px; height: 136px; }
 }
+@media (max-width: 720px) {
+  .org-chart-levels { display:none; }
+  .org-company-node { align-items:flex-start; }
+  .org-company-stats { flex-direction:column; align-items:center; }
+  .org-chart-hint { font-size:8px; }
+}
