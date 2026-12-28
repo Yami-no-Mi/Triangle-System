@@ -1,0 +1,43 @@
+@font-face { font-family: "Vazirmatn"; src: url("/fonts/vazirmatn.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  color-scheme: dark;
+  --bg: #080910;
+  --bg-soft: #0c0d16;
+  --surface: #11121c;
+  --surface-2: #171925;
+  --surface-3: #1d2030;
+  --surface-hover: #232638;
+  --line: rgba(222, 225, 255, .09);
+  --line-strong: rgba(222, 225, 255, .16);
+  --ink: #f5f5fc;
+  --ink-soft: #c9cadd;
+  --muted: #81859e;
+  --faint: #555a73;
+  --purple: #b68bf1;
+  --purple-2: #9870df;
+  --cyan: #54d6df;
+  --blue: #638fe9;
+  --mint: #78dba9;
+  --yellow: #f1d06d;
+  --red: #f17d92;
+  --orange: #e8a86a;
+  --shadow-lg: 0 28px 80px rgba(0,0,0,.38), 0 3px 16px rgba(0,0,0,.22);
+  --shadow-card: 0 14px 36px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.025);
+  --glow-purple: 0 0 42px rgba(167,125,236,.12);
+  --radius-xl: 28px;
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  --radius-sm: 11px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --sidebar: 252px;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  font-family: "Vazirmatn", Tahoma, sans-serif;
+  font-synthesis: none;
+}
